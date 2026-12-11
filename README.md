@@ -3,14 +3,14 @@
 A Helm chart for the [Model Delivery registry](https://github.com/model-delivery/registry),
 a self-hosted registry and Hugging Face mirror for AI models and datasets.
 
-Once this repository is public, the chart will be published as an OCI
-artifact at `oci://ghcr.io/model-delivery/charts/registry`:
+The chart is published as an OCI artifact at
+`oci://ghcr.io/model-delivery/charts/registry`:
 
 ```bash
 helm install registry oci://ghcr.io/model-delivery/charts/registry --namespace models --create-namespace
 ```
 
-Until then, install from a clone:
+Or install from a clone:
 
 ```bash
 helm install registry ./charts/registry --namespace models --create-namespace
