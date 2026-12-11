@@ -15,7 +15,9 @@
 #      anonymous web UI and downloads away.
 set -euo pipefail
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+# pwd -P, because under the task runner on Windows plain pwd answers
+# C:/..., and the colon would split the PATH entry below.
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
 export PATH="$root/tmp/bin:$PATH"
 cluster="${CLUSTER:-model-delivery-chart}"
 kubeconfig="$root/tmp/kind.kubeconfig"
