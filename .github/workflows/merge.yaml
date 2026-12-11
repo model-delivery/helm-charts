@@ -1,0 +1,21 @@
+name: Merge
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    uses: ./.github/workflows/quality.yaml
+
+  publish:
+    needs: quality
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yaml
+    with:
+      ref: ${{ github.sha }}

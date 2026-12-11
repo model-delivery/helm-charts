@@ -1,0 +1,7 @@
+# A created claim with a named class and size.
+persistence:
+  storageClass: fast
+  size: 200Gi
+  retain: false
+  annotations:
+    example.com/backup: daily

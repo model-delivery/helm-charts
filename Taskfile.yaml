@@ -1,0 +1,42 @@
+version: "3"
+
+# Every repeated command lives here. Prefer `task <name>` over raw commands.
+
+tasks:
+  default:
+    desc: Run every check
+    cmds:
+      - task: check
+
+  check:
+    desc: Everything that must pass before a commit (no cluster; the schemas are fetched by kubeconform)
+    cmds:
+      - task: line-endings
+      - task: test
+      - task: render
+
+  line-endings:
+    desc: Every tracked text file uses LF
+    cmd: test -z "$(git ls-files --eol | grep 'i/crlf')" || (git ls-files --eol | grep 'i/crlf' && exit 1)
+
+  test:
+    desc: Check the script that bumps the chart
+    cmd: bash scripts/test.sh
+
+  tools:
+    desc: Download kind and kubeconform into tmp/bin, checked against pinned checksums
+    cmd: bash scripts/tools.sh
+
+  render:
+    desc: helm lint --strict, render with several value sets, validate with kubeconform, refuse wrong values
+    deps: [tools]
+    cmd: PATH="$PWD/tmp/bin:$PATH" bash scripts/render.sh
+
+  install:
+    desc: Install into a throwaway kind cluster and check it (needs Docker and the network; uses its own kubeconfig)
+    deps: [tools]
+    cmd: bash scripts/install-test.sh
+
+  update:
+    desc: "Point the chart at a registry release: task update -- 0.7.0"
+    cmd: bash scripts/update.sh {{.CLI_ARGS}}

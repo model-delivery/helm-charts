@@ -1,0 +1,50 @@
+# The checks, once. The other workflows call this one.
+name: Quality
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Point the chart at this registry version first (scripts/update.sh), and check that. Empty checks the chart as committed.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  chart:
+    name: Lint, render and validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Point the chart at the version asked for
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: bash scripts/update.sh "$VERSION"
+      - name: Download kubeconform and kind, checked against pinned checksums
+        run: bash scripts/tools.sh
+      - name: helm lint --strict, render and validate against Kubernetes schemas, refuse wrong values
+        run: PATH="$PWD/tmp/bin:$PATH" bash scripts/render.sh
+
+  script:
+    name: The script that bumps the chart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/test.sh
+
+  install:
+    name: Install into a kind cluster
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Point the chart at the version asked for
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: bash scripts/update.sh "$VERSION"
+      - run: bash scripts/tools.sh
+      - name: Install, check health and the web UI, restart the pod, check the data survived
+        run: bash scripts/install-test.sh

@@ -1,0 +1,23 @@
+Model Delivery registry {{ .Values.image.tag | default .Chart.AppVersion }} is installed as {{ include "registry.fullname" . }}.
+
+Reach it:
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- else }}
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "registry.fullname" . }} 8080:{{ .Values.service.port }}
+  then open http://127.0.0.1:8080
+{{- end }}
+
+Admin token:
+{{- if .Values.adminToken.existingSecret.name }}
+  It is the value of key "{{ .Values.adminToken.existingSecret.key }}" in the Secret "{{ .Values.adminToken.existingSecret.name }}".
+{{- else }}
+  The registry created one on its first start and printed it once to its log:
+  kubectl --namespace {{ .Release.Namespace }} logs deployment/{{ include "registry.fullname" . }} | grep -A 2 "First start"
+  Keep it somewhere safe; for a cluster that collects logs, supply your own with
+  adminToken.existingSecret and set registry.requireAdminToken=true instead.
+{{- end }}
+
+There is one registry pod and it keeps its data on the volume claim "{{ include "registry.claimName" . }}".

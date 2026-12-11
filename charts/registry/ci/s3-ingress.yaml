@@ -1,0 +1,51 @@
+# Object storage, an ingress, resources and a supplied admin token.
+registry:
+  pullThrough: true
+  pullThroughAllow: ["meta-llama/*", "*/*-GGUF"]
+  requireAuth: true
+  requireAdminToken: true
+  upstream: ["https://huggingface.co", "https://models.example.com"]
+  syncInterval: 1h
+adminToken:
+  existingSecret:
+    name: registry-admin
+    key: token
+upstreamToken:
+  existingSecret:
+    name: registry-upstream
+s3:
+  enabled: true
+  bucket: models
+  endpoint: https://s3.example.com
+  region: us-east-1
+  prefix: registry
+  redirect: true
+  existingSecret:
+    name: registry-s3
+extraEnv:
+  - name: REGISTRY_BACKUP_INTERVAL
+    value: 1h
+  - name: REGISTRY_UPSTREAM_TOKEN_2
+    valueFrom:
+      secretKeyRef:
+        name: registry-upstream
+        key: token-2
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+  hosts:
+    - host: models.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: registry-tls
+      hosts: [models.example.com]
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi

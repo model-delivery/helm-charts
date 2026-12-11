@@ -1,0 +1,92 @@
+# Keeps the chart at the registry's latest release. It asks GitHub what the
+# latest release is, and when appVersion is behind, points the chart at that
+# version, runs the checks (including a real install in kind), commits the
+# bump, and publishes the chart. It uses this repository's own token and
+# needs no secret.
+name: Schedule
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Registry version to point the chart at, such as 0.7.0. Empty means the registry's latest release.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-chart
+  cancel-in-progress: false
+
+jobs:
+  latest:
+    name: Is the chart behind?
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.compare.outputs.version }}
+      behind: ${{ steps.compare.outputs.behind }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="$ASKED"
+          if [ -z "$version" ]; then
+            version="$(gh api repos/model-delivery/registry/releases/latest --jq .tag_name)"
+          fi
+          version="${version#v}"
+          current="$(sed -n 's/^appVersion: "\(.*\)"$/\1/p' charts/registry/Chart.yaml)"
+          echo "chart: $current, wanted: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$version" = "$current" ]; then
+            echo "behind=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "behind=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  quality:
+    needs: latest
+    if: needs.latest.outputs.behind == 'true'
+    uses: ./.github/workflows/quality.yaml
+    with:
+      version: ${{ needs.latest.outputs.version }}
+
+  bump:
+    name: Commit the bump
+    needs: [latest, quality]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: commit
+        env:
+          VERSION: ${{ needs.latest.outputs.version }}
+        run: |
+          set -euo pipefail
+          bash scripts/update.sh "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add charts/registry/Chart.yaml
+          git commit -m "registry $VERSION"
+          git push
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish the chart
+    needs: bump
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yaml
+    with:
+      ref: ${{ needs.bump.outputs.sha }}

@@ -1,0 +1,49 @@
+# Packages the chart and pushes it to ghcr.io/model-delivery/charts as an OCI
+# artifact, unless that chart version is already there. Called after quality
+# has passed, by merge.yaml and by schedule.yaml (a push made with the
+# repository's own token starts no workflow, so the scheduled bump cannot rely
+# on merge.yaml). It uses only the repository's token.
+name: Publish
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to publish.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Push the chart
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
+      - name: Push, unless this version is already published
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version: //p' charts/registry/Chart.yaml)"
+          oci=oci://ghcr.io/model-delivery/charts
+          if helm show chart "$oci/registry" --version "$version" > /dev/null 2>&1; then
+            echo "registry $version is already published; nothing to push"
+            exit 0
+          fi
+          helm package charts/registry --destination "$RUNNER_TEMP/pkg"
+          helm push "$RUNNER_TEMP/pkg/registry-$version.tgz" "$oci"

@@ -1,0 +1,139 @@
+# Default values for the Model Delivery registry chart.
+#
+# There is no replica count here, on purpose. The registry keeps its database
+# (SQLite) and its files on one volume and is built to run as a single
+# instance. A second pod on the same volume would corrupt it, and a rolling
+# update would briefly run two. So the chart always runs exactly one pod, with
+# the Recreate strategy: the old pod stops before the new one starts, which
+# means a short outage on every upgrade.
+
+image:
+  repository: ghcr.io/model-delivery/registry
+  # Empty means the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# The registry's common settings. Each is an environment variable of the
+# container; anything not listed here goes in extraEnv.
+registry:
+  # Fetch a model from the upstream hub the first time a client asks for one
+  # the registry does not hold (REGISTRY_PULL_THROUGH).
+  pullThrough: false
+  # Which repositories pull-through may fetch, as patterns over
+  # namespace/name, such as ["meta-llama/*", "*/*-GGUF"]. Empty allows all.
+  pullThroughAllow: []
+  # Require a token for downloads and the web UI too, not only for writing
+  # (REGISTRY_REQUIRE_AUTH). Turn this on before the registry is reachable
+  # from anywhere you do not control.
+  requireAuth: false
+  # Refuse to start unless an admin token is supplied (adminToken below),
+  # instead of generating one and printing it to the log. Recommended where
+  # logs are collected.
+  requireAdminToken: false
+  # Hubs to mirror from, tried in order. Empty means huggingface.co.
+  upstream: []
+  # How often followed repositories are checked against the upstream, such as
+  # "1h" or "15m"; at least 5m. Empty means no scheduled syncs.
+  syncInterval: ""
+
+# Secrets are never put in values. Name a Secret that already exists in the
+# release's namespace, and the key inside it.
+adminToken:
+  # The admin token, applied at every start (REGISTRY_ADMIN_TOKEN). Create the
+  # secret with a long random value, for example:
+  #   kubectl create secret generic registry-admin --from-literal=token="$(openssl rand -hex 24)"
+  existingSecret:
+    name: ""
+    key: token
+
+# Token for the first upstream hub, for private and gated models
+# (REGISTRY_UPSTREAM_TOKEN). The tokens of a second and later upstream are
+# REGISTRY_UPSTREAM_TOKEN_2, _3, ...: add them to extraEnv with valueFrom.
+upstreamToken:
+  existingSecret:
+    name: ""
+    key: token
+
+# Keep model files in an S3-compatible bucket instead of on the volume. The
+# volume still holds the database, so persistence below stays on. The bucket
+# must already exist.
+s3:
+  enabled: false
+  bucket: ""
+  # Empty for AWS S3.
+  endpoint: ""
+  region: ""
+  # Prefix for every object key, to share a bucket.
+  prefix: ""
+  # Answer downloads with a redirect to a signed URL on the bucket, instead of
+  # streaming them through the registry. Only if clients can reach the bucket.
+  redirect: false
+  # Secret with the two keys. Leave the name empty to use the pod's own
+  # identity (for example an IRSA or workload-identity role).
+  existingSecret:
+    name: ""
+    accessKeyKey: access-key
+    secretKeyKey: secret-key
+
+# Any other setting, as Kubernetes env entries (name with value or valueFrom),
+# for example REGISTRY_BACKUP_INTERVAL. See docs/operations.md in the registry.
+extraEnv: []
+# extraEnv:
+#   - name: REGISTRY_BACKUP_INTERVAL
+#     value: 1h
+
+persistence:
+  # Use a claim you already have, instead of creating one.
+  existingClaim: ""
+  # Empty uses the cluster's default class; "-" means no class (static volumes).
+  storageClass: ""
+  # The registry needs a volume that one pod writes: ReadWriteOnce is enough.
+  accessModes:
+    - ReadWriteOnce
+  # Sized for the models you will store, unless s3 holds the files.
+  size: 10Gi
+  annotations: {}
+  # Keep the claim (and so the data) when the release is uninstalled. Delete
+  # it by hand when you are sure. Has no effect with existingClaim.
+  retain: true
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  # Models are large. Raise your controller's body-size limit, for example for
+  # ingress-nginx: nginx.ingress.kubernetes.io/proxy-body-size: "0"
+  annotations: {}
+  hosts:
+    - host: registry.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: registry-tls
+  #    hosts:
+  #      - registry.example.com
+
+# Empty by default, so the pod is scheduled with no promise of capacity. Set
+# these for production.
+resources: {}
+# resources:
+#   requests:
+#     cpu: 100m
+#     memory: 256Mi
+#   limits:
+#     memory: 1Gi
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

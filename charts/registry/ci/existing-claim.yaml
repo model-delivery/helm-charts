@@ -1,0 +1,31 @@
+# A claim that already exists, a named class, scheduling and a node port.
+persistence:
+  existingClaim: models-data
+service:
+  type: NodePort
+  port: 80
+image:
+  tag: "0.5.0"
+  pullPolicy: Always
+imagePullSecrets:
+  - name: pull
+fullnameOverride: models
+podAnnotations:
+  example.com/note: hello
+podLabels:
+  team: ml
+nodeSelector:
+  disktype: ssd
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: models
+    effect: NoSchedule
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/arch
+              operator: In
+              values: [amd64, arm64]
