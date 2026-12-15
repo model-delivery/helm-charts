@@ -32,8 +32,12 @@ done
 
 echo "properties of the rendered pod"
 out="$(helm template check "$chart")"
+# The image follows appVersion, which the schedule raises: read it, do not
+# write it here.
+app="$(sed -n 's/^appVersion: "\(.*\)"$/\1/p' "$chart/Chart.yaml")"
+[ -n "$app" ] || fail "cannot read appVersion from Chart.yaml"
 for want in "replicas: 1" "type: Recreate" "runAsNonRoot: true" "runAsUser: 65532" "fsGroup: 65532" \
-  "allowPrivilegeEscalation: false" "readOnlyRootFilesystem: true" "path: /healthz" "image: \"ghcr.io/model-delivery/registry:0.6.0\""; do
+  "allowPrivilegeEscalation: false" "readOnlyRootFilesystem: true" "path: /healthz" "terminationGracePeriodSeconds: 45" "image: \"ghcr.io/model-delivery/registry:$app\""; do
   grep -qF -- "$want" <<<"$out" || fail "default render lacks: $want"
 done
 secrets="$(helm template check "$chart" -f "$chart/ci/s3-ingress.yaml")"
@@ -54,6 +58,7 @@ refuse "pullThrough as a string" --set registry.pullThrough=yes
 refuse "an upstream that is not a URL" --set 'registry.upstream={huggingface.co}'
 refuse "a sync interval that is not a duration" --set registry.syncInterval=often
 refuse "s3 without a bucket" --set s3.enabled=true
+refuse "a termination grace period that is not a number" --set terminationGracePeriodSeconds=soon
 refuse "a service port out of range" --set service.port=70000
 refuse "an unknown service type" --set service.type=ExternalName
 refuse "a volume size that is not a quantity" --set persistence.size=big

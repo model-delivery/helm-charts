@@ -90,6 +90,7 @@ the chart belong here.
 | `ingress.enabled` | `false` | |
 | `ingress.className`, `.annotations`, `.hosts`, `.tls` | | As for any chart. Raise the controller's body-size limit; models are large. |
 | `resources` | `{}` | Requests and limits; empty by default. |
+| `terminationGracePeriodSeconds` | `45` | How long the pod has to stop. The registry needs up to 40 seconds to finish or cancel requests and close its database. |
 | `podAnnotations`, `podLabels`, `nodeSelector`, `tolerations`, `affinity` | empty | Passed through. |
 
 `values.schema.json` checks these at install: a misspelled value, a wrong

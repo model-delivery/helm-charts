@@ -132,6 +132,12 @@ resources: {}
 #   limits:
 #     memory: 1Gi
 
+# How long Kubernetes waits after asking the pod to stop before it kills it.
+# The registry gives requests in flight 30 seconds to finish, then cancels
+# what remains and waits up to 10 more before it closes its database, so
+# keep this above 40.
+terminationGracePeriodSeconds: 45
+
 podAnnotations: {}
 podLabels: {}
 nodeSelector: {}

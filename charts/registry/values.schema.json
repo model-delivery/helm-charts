@@ -142,6 +142,7 @@
       }
     },
     "resources": { "type": "object" },
+    "terminationGracePeriodSeconds": { "type": "integer", "minimum": 0 },
     "podAnnotations": { "$ref": "#/definitions/stringMap" },
     "podLabels": { "$ref": "#/definitions/stringMap" },
     "nodeSelector": { "$ref": "#/definitions/stringMap" },
