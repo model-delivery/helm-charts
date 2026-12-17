@@ -2,8 +2,8 @@ apiVersion: v2
 name: registry
 description: Self-hosted registry and Hugging Face mirror for AI models and datasets (Model Delivery).
 type: application
-version: 0.3.0
-appVersion: "0.7.0"
+version: 0.4.0
+appVersion: "0.7.1"
 kubeVersion: ">=1.25.0-0"
 home: https://model.delivery
 sources:
